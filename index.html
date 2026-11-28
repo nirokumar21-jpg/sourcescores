@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+</head>
+<body style="margin:0">
+<title>SourceScores</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=Source+Code+Pro:wght@400;600&display=swap">
+<style>
+/* Layout: single quiet column of calculator cards under a journal-style masthead;
+   the signature element is the "Source & verification" drawer on every score. */
+:root {
+  --bg: #FAF9F6;
+  --card: #FFFFFF;
+  --ink: #20242B;
+  --ink-soft: #5C6370;
+  --line: #E4E1D8;
+  --accent: #7A2437;      /* journal-spine burgundy */
+  --ok: #187A46;          /* semantic: verified / low */
+  --warn: #99650A;        /* semantic: intermediate */
+  --crit: #A3242A;        /* semantic: high / failed */
+  --chip: #F1EEE6;
+  --well: #F5F3ED;
+  --serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --sans: 'Source Sans 3', -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Source Code Pro', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181D; --card: #1D2026; --ink: #E7E5E0; --ink-soft: #9AA0AA;
+    --line: #2C3038; --accent: #D97890; --ok: #46C185; --warn: #D9A13B;
+    --crit: #E0636A; --chip: #262A32; --well: #22252C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181D; --card: #1D2026; --ink: #E7E5E0; --ink-soft: #9AA0AA;
+  --line: #2C3038; --accent: #D97890; --ok: #46C185; --warn: #D9A13B;
+  --crit: #E0636A; --chip: #262A32; --well: #22252C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 72px;
+}
+.wrap { max-width: 740px; margin: 0 auto; }
+
+/* ---------- masthead ---------- */
+header { padding: 44px 0 10px; border-bottom: 2px solid var(--ink); }
+.wordmark {
+  font-family: var(--serif); font-weight: 700; font-size: 2.1rem;
+  letter-spacing: -0.015em; margin: 0; text-wrap: balance;
+}
+.wordmark .dot { color: var(--accent); }
+.thesis { margin: 8px 0 0; color: var(--ink-soft); max-width: 56ch; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; align-items: center; }
+.badge {
+  font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.02em;
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px;
+  color: var(--ink-soft); background: var(--card);
+}
+#selftest-badge { border-color: var(--ok); color: var(--ok); font-weight: 600; }
+#selftest-badge.fail { border-color: var(--crit); color: var(--crit); }
+
+/* ---------- controls bar ---------- */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6;
+  background: var(--bg); padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+body::before { content: ""; position: fixed; inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.search {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--card); border: 1.5px solid var(--line); border-radius: 10px;
+  padding: 0 14px;
+}
+.search:focus-within { border-color: var(--accent); }
+.search input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+  font: inherit; color: var(--ink); padding: 11px 0;
+}
+.search .slash { font-family: var(--mono); font-size: 0.7rem; color: var(--ink-soft);
+  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 7px; }
+nav.chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 2px; scrollbar-width: thin; }
+nav.chips a {
+  flex-shrink: 0; text-decoration: none; color: var(--ink-soft);
+  font-size: 0.82rem; border: 1px solid var(--line); background: var(--card);
+  border-radius: 999px; padding: 4px 12px; white-space: nowrap;
+}
+nav.chips a:hover { color: var(--accent); border-color: var(--accent); }
+
+/* ---------- disclaimer ---------- */
+.notice {
+  margin: 18px 0 6px; padding: 12px 16px; border: 1px solid var(--line);
+  border-left: 3px solid var(--warn); border-radius: 8px; background: var(--card);
+  font-size: 0.86rem; color: var(--ink-soft);
+}
+.notice b { color: var(--ink); }
+
+/* ---------- calculator cards ---------- */
+main { display: grid; gap: 18px; padding-top: 16px; }
+section.calc {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 22px 22px 18px; scroll-margin-top: 96px;
+}
+section.calc.failed { border-color: var(--crit); }
+.calc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.calc-head h2 { font-family: var(--serif); font-weight: 600; font-size: 1.2rem; margin: 0; text-wrap: balance; }
+.tag { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-soft); background: var(--chip); border-radius: 5px; padding: 3px 8px; flex-shrink: 0; }
+.blurb { margin: 4px 0 14px; color: var(--ink-soft); font-size: 0.9rem; max-width: 62ch; }
+.failwarn { display: none; margin: 0 0 12px; padding: 10px 14px; border-radius: 8px;
+  background: var(--crit); color: #fff; font-size: 0.86rem; font-weight: 600; }
+section.calc.failed .failwarn { display: block; }
+
+.fields { display: grid; gap: 2px; }
+label.row {
+  display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; align-items: start;
+  padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 0.93rem;
+}
+label.row:hover { background: var(--well); }
+label.row input { margin-top: 3px; accent-color: var(--accent); }
+.pts { font-family: var(--mono); font-size: 0.78rem; color: var(--ink-soft); white-space: nowrap; padding-top: 1px; }
+fieldset.group { border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; padding: 8px 10px 10px; }
+fieldset.group legend { font-size: 0.8rem; color: var(--ink-soft); padding: 0 6px; }
+.numrow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 10px; font-size: 0.93rem; }
+.numrow label { display: flex; gap: 8px; align-items: center; }
+.numrow input[type=number], .numrow select, label.row select {
+  font: inherit; font-family: var(--mono); font-size: 0.9rem;
+  background: var(--well); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 7px; padding: 6px 8px; width: 110px; max-width: 100%;
+}
+.numrow select { width: auto; }
+label.selrow { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
+  padding: 8px 10px; font-size: 0.93rem; }
+label.selrow select { font-family: var(--mono); font-size: 0.9rem; background: var(--well);
+  color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; max-width: 100%; }
+
+/* ---------- result ---------- */
+.result {
+  margin-top: 14px; border-left: 3px solid var(--accent); background: var(--well);
+  border-radius: 0 10px 10px 0; padding: 14px 16px;
+  display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+}
+.result .score { font-family: var(--mono); font-weight: 600; font-size: 1.5rem;
+  font-variant-numeric: tabular-nums; min-width: 0; }
+.result .band { flex: 1 1 200px; min-width: 0; font-size: 0.92rem; }
+.result .band small { display: block; color: var(--ink-soft); }
+.copy {
+  font-family: var(--mono); font-size: 0.74rem; color: var(--ink-soft);
+  background: var(--card); border: 1px solid var(--line); border-radius: 7px;
+  padding: 6px 12px; cursor: pointer;
+}
+.copy:hover { color: var(--accent); border-color: var(--accent); }
+.copy.done { color: var(--card); background: var(--ok); border-color: var(--ok); }
+.pill { font-size: 0.74rem; font-weight: 600; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.pill.ok   { color: var(--ok);   border: 1px solid var(--ok); }
+.pill.warn { color: var(--warn); border: 1px solid var(--warn); }
+.pill.crit { color: var(--crit); border: 1px solid var(--crit); }
+.pill.na   { color: var(--ink-soft); border: 1px solid var(--line); }
+
+/* ---------- provenance drawer: the point of the page ---------- */
+details.prov { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+details.prov summary {
+  cursor: pointer; font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--accent); list-style-position: inside;
+}
+details.prov summary:hover { text-decoration: underline; }
+.prov-body { padding: 12px 2px 2px; font-size: 0.88rem; display: grid; gap: 12px; }
+.prov-body h3 { margin: 0 0 4px; font-size: 0.78rem; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+.cite { font-family: var(--serif); line-height: 1.55; }
+.cite a { color: var(--accent); }
+.published { color: var(--ink-soft); }
+.vectors { display: grid; gap: 6px; }
+.vec { font-family: var(--mono); font-size: 0.78rem; line-height: 1.5;
+  background: var(--well); border-radius: 7px; padding: 8px 10px;
+  display: grid; grid-template-columns: 16px 1fr; gap: 8px; }
+.vec .mark { font-weight: 600; }
+.vec.pass .mark { color: var(--ok); }
+.vec.fail .mark { color: var(--crit); }
+.vec .exp { color: var(--ink-soft); }
+.note { font-size: 0.84rem; color: var(--ink-soft); border-left: 2px solid var(--line); padding-left: 10px; }
+
+footer { margin-top: 36px; border-top: 2px solid var(--ink); padding-top: 18px;
+  font-size: 0.84rem; color: var(--ink-soft); display: grid; gap: 12px; }
+footer h3 { font-family: var(--serif); color: var(--ink); font-size: 1rem; margin: 0; }
+footer p { margin: 0; max-width: 68ch; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (max-width: 480px) {
+  header { padding-top: 28px; }
+  section.calc { padding: 16px 14px 14px; }
+  .result { padding: 12px; gap: 10px; }
+}
+</style>
+
+<div class="wrap">
+<header>
+  <h1 class="wordmark">SourceScores<span class="dot">.</span></h1>
+  <p class="thesis">Clinical scores with their sources attached. Every formula is pinned to its primary publication, and every implementation proves itself against worked test vectors each time this page loads.</p>
+  <div class="badges">
+    <span class="badge" id="selftest-badge">running self-tests…</span>
+    <span class="badge">single file · works offline</span>
+    <span class="badge">no accounts · no tracking</span>
+    <span class="badge">v1.0 · 28 Nov 2026</span>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="search">
+    <span aria-hidden="true">⌕</span>
+    <input id="filter" type="text" placeholder="Find a score — e.g. Wells, hip fracture, cardiac risk" autocomplete="off" aria-label="Filter calculators">
+    <span class="slash">/</span>
+  </div>
+  <nav class="chips" id="chips" aria-label="Jump to calculator"></nav>
+</div>
+
+<div class="notice"><b>For trained clinicians.</b> Decision support only — it does not replace clinical judgment, local policy, or the cited source, and it is not for patient self-management. Check the “Source &amp; verification” drawer before relying on any score.</div>
+
+<main id="main"></main>
+
+<footer>
+  <h3>How verification works</h3>
+  <p>Each calculator carries its primary citation, the criteria as published, and worked test vectors. The vectors run live in your browser every time the page loads; the result is shown beside each vector and in the badge at the top. If any vector fails, the affected calculator is flagged and should not be used. Where a vector is anchored to a value reported in the source itself (for example, NHFS predicted mortality of 0.7% at a score of 0 and 45% at 10), that is noted inline.</p>
+  <h3>Scope and caveats</h3>
+  <p>Scores summarise evidence from specific study populations; applicability to your patient is a clinical decision. Interpretation thresholds quoted here are the ones in the cited papers (or named guidelines, where stated). Everything runs locally in your browser — no data leaves this page. This page is a single HTML file: view source to audit any formula.</p>
+</footer>
+</div>
+
+<script>
+/*ENGINE-START*/
+'use strict';
+function sumChecks(fields, v) {
+  let s = 0;
+  for (const f of fields) if (f.t === 'check' && v[f.k]) s += f.pts;
+  return s;
+}
+const CALCS = [
+
+{ id:'wellsdvt', name:'Wells score — DVT', tag:'Vascular',
+  blurb:'Pre-test probability of deep-vein thrombosis, two-level model.',
+  fields:[
+    {k:'cancer', t:'check', pts:1, label:'Active cancer (treatment ongoing, within previous 6 months, or palliative)'},
+    {k:'paral', t:'check', pts:1, label:'Paralysis, paresis, or recent plaster immobilisation of the lower extremities'},
+    {k:'bed', t:'check', pts:1, label:'Recently bedridden ≥3 days, or major surgery within 12 weeks requiring general or regional anaesthesia'},
+    {k:'tender', t:'check', pts:1, label:'Localised tenderness along the distribution of the deep venous system'},
+    {k:'wholeleg', t:'check', pts:1, label:'Entire leg swollen'},
+    {k:'calf', t:'check', pts:1, label:'Calf swelling >3 cm compared with the asymptomatic leg (10 cm below tibial tuberosity)'},
+    {k:'pitting', t:'check', pts:1, label:'Pitting oedema confined to the symptomatic leg'},
+    {k:'collat', t:'check', pts:1, label:'Collateral superficial veins (non-varicose)'},
+    {k:'prior', t:'check', pts:1, label:'Previously documented DVT'},
+    {k:'alt', t:'check', pts:-2, label:'Alternative diagnosis at least as likely as DVT'}
+  ],
+  compute(v){
+    const score = sumChecks(this.fields, v);
+    const likely = score >= 2;
+    return { score, band: likely ? 'DVT likely' : 'DVT unlikely',
+      sub: likely ? 'Score ≥2 — proceed per local imaging/D-dimer pathway' : 'Score <2 — D-dimer can be used to rule out per the source study',
+      sev: likely ? 'warn' : 'ok',
+      copy: 'Wells DVT ' + score + ' — ' + (likely ? 'DVT likely' : 'DVT unlikely') };
+  },
+  published:'Ten clinical items scored as shown (alternative diagnosis −2). Two-level interpretation from the source study: ≥2 = DVT likely, <2 = DVT unlikely. Range −2 to 9.',
+  cites:[ {txt:'Wells PS, Anderson DR, Rodger M, et al. Evaluation of D-dimer in the diagnosis of suspected deep-vein thrombosis. N Engl J Med 2003;349:1227–35.', doi:'10.1056/NEJMoa023153'} ],
+  tests:[
+    {d:'Alternative diagnosis at least as likely; no other findings', v:{alt:true}, e:{score:-2, band:'DVT unlikely'}},
+    {d:'Active cancer + deep venous tenderness + entire leg swollen', v:{cancer:true, tender:true, wholeleg:true}, e:{score:3, band:'DVT likely'}}
+  ]},
+
+{ id:'wellspe', name:'Wells score — PE', tag:'Vascular',
+  blurb:'Pre-test probability of pulmonary embolism; three-level and dichotomised readings.',
+  fields:[
+    {k:'dvtsigns', t:'check', pts:3, label:'Clinical signs and symptoms of DVT'},
+    {k:'altless', t:'check', pts:3, label:'Alternative diagnosis less likely than PE'},
+    {k:'hr', t:'check', pts:1.5, label:'Heart rate >100 /min'},
+    {k:'immob', t:'check', pts:1.5, label:'Immobilisation ≥3 days, or surgery in the previous 4 weeks'},
+    {k:'prior', t:'check', pts:1.5, label:'Previous DVT or PE'},
+    {k:'hemo', t:'check', pts:1, label:'Haemoptysis'},
+    {k:'malig', t:'check', pts:1, label:'Malignancy (on treatment, treated in last 6 months, or palliative)'}
+  ],
+  compute(v){
+    const score = sumChecks(this.fields, v);
+    const three = score < 2 ? 'Low' : score <= 6 ? 'Moderate' : 'High';
+    const two = score > 4 ? 'PE likely' : 'PE unlikely';
+    return { score, three, two,
+      band: three + ' probability (three-level)', sub: 'Dichotomised: ' + two + ' (' + (score > 4 ? '>4' : '≤4') + ')',
+      sev: score > 6 ? 'crit' : score >= 2 ? 'warn' : 'ok',
+      copy: 'Wells PE ' + score + ' — ' + three + ' probability; ' + two };
+  },
+  published:'Seven items weighted as shown. Three-level model (derivation study): <2 low, 2–6 moderate, >6 high. Dichotomised rule from the Christopher study: ≤4 PE unlikely, >4 PE likely. Range 0 to 12.5.',
+  cites:[
+    {txt:'Wells PS, Anderson DR, Rodger M, et al. Derivation of a simple clinical model to categorize patients probability of pulmonary embolism. Thromb Haemost 2000;83:416–20.'},
+    {txt:'van Belle A, Büller HR, Huisman MV, et al. (Christopher Study Investigators). Effectiveness of managing suspected pulmonary embolism using an algorithm combining clinical probability, D-dimer testing, and computed tomography. JAMA 2006;295:172–9.', doi:'10.1001/jama.295.2.172'}
+  ],
+  tests:[
+    {d:'HR >100 + previous DVT/PE + haemoptysis', v:{hr:true, prior:true, hemo:true}, e:{score:4, three:'Moderate', two:'PE unlikely'}},
+    {d:'Signs of DVT + alternative diagnosis less likely', v:{dvtsigns:true, altless:true}, e:{score:6, three:'Moderate', two:'PE likely'}},
+    {d:'Signs of DVT + alternative less likely + HR >100', v:{dvtsigns:true, altless:true, hr:true}, e:{score:7.5, three:'High', two:'PE likely'}}
+  ]},
+
+{ id:'chadsvasc', name:'CHA₂DS₂-VASc', tag:'Cardiology',
+  blurb:'Stroke risk stratification in non-valvular atrial fibrillation.',
+  fields:[
+    {k:'age', t:'radio', label:'Age', options:[
+      {v:'u65', label:'Under 65', pts:0}, {v:'65', label:'65–74', pts:1}, {v:'75', label:'75 or older', pts:2}]},
+    {k:'sex', t:'radio', label:'Sex', options:[
+      {v:'m', label:'Male', pts:0}, {v:'f', label:'Female', pts:1}]},
+    {k:'chf', t:'check', pts:1, label:'Congestive heart failure / LV dysfunction'},
+    {k:'htn', t:'check', pts:1, label:'Hypertension'},
+    {k:'dm', t:'check', pts:1, label:'Diabetes mellitus'},
+    {k:'stroke', t:'check', pts:2, label:'Prior stroke, TIA, or thromboembolism'},
+    {k:'vasc', t:'check', pts:1, label:'Vascular disease (prior MI, peripheral artery disease, or aortic plaque)'}
+  ],
+  compute(v){
+    let score = sumChecks(this.fields, v);
+    score += v.age === '75' ? 2 : v.age === '65' ? 1 : 0;
+    score += v.sex === 'f' ? 1 : 0;
+    const low = (v.sex === 'f' && score === 1) || (v.sex !== 'f' && score === 0);
+    return { score, band: low ? 'Low risk' : 'Elevated risk',
+      sub: low ? 'Score 0 (male) or 1 (female): lowest-risk group' : 'ESC 2020: OAC recommended at ≥2 (men) / ≥3 (women); considered at 1 / 2',
+      sev: low ? 'ok' : score >= 2 + (v.sex==='f'?1:0) ? 'crit' : 'warn',
+      copy: 'CHA2DS2-VASc ' + score };
+  },
+  published:'C: CHF/LV dysfunction 1 · H: hypertension 1 · A₂: age ≥75 2 · D: diabetes 1 · S₂: prior stroke/TIA/thromboembolism 2 · V: vascular disease 1 · A: age 65–74 1 · Sc: female sex 1. Maximum 9.',
+  cites:[ {txt:'Lip GYH, Nieuwlaat R, Pisters R, Lane DA, Crijns HJGM. Refining clinical risk stratification for predicting stroke and thromboembolism in atrial fibrillation using a novel risk factor-based approach: the Euro Heart Survey on atrial fibrillation. Chest 2010;137:263–72.', doi:'10.1378/chest.09-1584'} ],
+  note:'Anticoagulation thresholds quoted from the 2020 ESC atrial fibrillation guideline; follow current local guidance.',
+  tests:[
+    {d:'76-year-old woman with hypertension', v:{age:'75', sex:'f', htn:true}, e:{score:4, band:'Elevated risk'}},
+    {d:'66-year-old man, diabetes, prior stroke', v:{age:'65', sex:'m', dm:true, stroke:true}, e:{score:4}},
+    {d:'60-year-old woman, no risk factors', v:{age:'u65', sex:'f'}, e:{score:1, band:'Low risk'}}
+  ]},
+
+{ id:'hasbled', name:'HAS-BLED', tag:'Cardiology',
+  blurb:'One-year major bleeding risk on anticoagulation in atrial fibrillation.',
+  fields:[
+    {k:'htn', t:'check', pts:1, label:'Hypertension, uncontrolled (systolic >160 mmHg)'},
+    {k:'renal', t:'check', pts:1, label:'Abnormal renal function (dialysis, transplant, or creatinine >200 µmol/L)'},
+    {k:'liver', t:'check', pts:1, label:'Abnormal liver function (cirrhosis, or bilirubin >2× ULN with transaminases/ALP >3× ULN)'},
+    {k:'stroke', t:'check', pts:1, label:'Stroke history'},
+    {k:'bleed', t:'check', pts:1, label:'Bleeding history or predisposition (e.g. anaemia, prior major bleed)'},
+    {k:'inr', t:'check', pts:1, label:'Labile INR (time in therapeutic range <60%)'},
+    {k:'elderly', t:'check', pts:1, label:'Elderly (age >65)'},
+    {k:'drugs', t:'check', pts:1, label:'Drugs predisposing to bleeding (antiplatelet agents, NSAIDs)'},
+    {k:'alcohol', t:'check', pts:1, label:'Alcohol excess (≥8 drinks/week)'}
+  ],
+  compute(v){
+    const score = sumChecks(this.fields, v);
+    const high = score >= 3;
+    return { score, band: high ? 'Higher bleeding risk (≥3)' : 'Lower bleeding risk',
+      sub:'Flags review of modifiable factors and closer monitoring — not automatic withholding of anticoagulation',
+      sev: high ? 'warn' : 'ok',
+      copy:'HAS-BLED ' + score };
+  },
+  published:'Nine items, 1 point each (renal and liver scored separately; drugs and alcohol scored separately). Maximum 9. A score ≥3 indicated higher one-year major bleeding risk in the derivation cohort.',
+  cites:[ {txt:'Pisters R, Lane DA, Nieuwlaat R, de Vos CB, Crijns HJGM, Lip GYH. A novel user-friendly score (HAS-BLED) to assess 1-year risk of major bleeding in patients with atrial fibrillation: the Euro Heart Survey. Chest 2010;138:1093–100.', doi:'10.1378/chest.10-0134'} ],
+  tests:[ {d:'70-year-old on aspirin with systolic BP 170', v:{elderly:true, drugs:true, htn:true}, e:{score:3, band:'Higher bleeding risk (≥3)'}} ]},
+
+{ id:'qsofa', name:'qSOFA', tag:'Acute care',
+  blurb:'Bedside flag for risk of poor outcome in suspected infection outside the ICU.',
+  fields:[
+    {k:'rr', t:'check', pts:1, label:'Respiratory rate ≥22 /min'},
+    {k:'ams', t:'check', pts:1, label:'Altered mentation (GCS <15)'},
+    {k:'sbp', t:'check', pts:1, label:'Systolic blood pressure ≤100 mmHg'}
+  ],
+  compute(v){
+    const score = sumChecks(this.fields, v);
+    const pos = score >= 2;
+    return { score, band: pos ? 'Positive (≥2)' : 'Negative',
+      sub: pos ? 'Associated with greater risk of death or prolonged ICU stay in the source study' : 'Does not exclude sepsis — assess clinically',
+      sev: pos ? 'crit' : 'ok',
+      copy:'qSOFA ' + score + '/3' };
+  },
+  published:'One point each for respiratory rate ≥22/min, altered mentation, and systolic BP ≤100 mmHg; ≥2 identifies patients with suspected infection at greater risk of poor outcome outside the ICU.',
+  cites:[ {txt:'Seymour CW, Liu VX, Iwashyna TJ, et al. Assessment of clinical criteria for sepsis: for the Third International Consensus Definitions for Sepsis and Septic Shock (Sepsis-3). JAMA 2016;315:762–74.', doi:'10.1001/jama.2016.0288'} ],
+  note:'The Surviving Sepsis Campaign (2021) recommends against using qSOFA as a single screening tool for sepsis; treat it as a risk flag, not a rule-out.',
+  tests:[
+    {d:'RR 24, systolic BP 95', v:{rr:true, sbp:true}, e:{score:2, band:'Positive (≥2)'}},
+    {d:'RR 24 alone', v:{rr:true}, e:{score:1, band:'Negative'}}
+  ]},
+
+{ id:'gcs', name:'Glasgow Coma Scale', tag:'Neuro / trauma',
+  blurb:'Level of consciousness from eye, verbal, and motor responses.',
+  fields:[
+    {k:'e', t:'select', label:'Eye opening', options:[
+      {v:'4', label:'4 — Spontaneous'}, {v:'3', label:'3 — To speech'}, {v:'2', label:'2 — To pain'}, {v:'1', label:'1 — None'}]},
+    {k:'v', t:'select', label:'Verbal response', options:[
+      {v:'5', label:'5 — Orientated'}, {v:'4', label:'4 — Confused'}, {v:'3', label:'3 — Inappropriate words'}, {v:'2', label:'2 — Incomprehensible sounds'}, {v:'1', label:'1 — None'}, {v:'T', label:'T — Intubated (not testable)'}]},
+    {k:'m', t:'select', label:'Motor response', options:[
+      {v:'6', label:'6 — Obeys commands'}, {v:'5', label:'5 — Localises pain'}, {v:'4', label:'4 — Withdraws from pain'}, {v:'3', label:'3 — Abnormal flexion'}, {v:'2', label:'2 — Extension'}, {v:'1', label:'1 — None'}]}
+  ],
+  compute(v){
+    const e = parseInt(v.e || '4', 10), m = parseInt(v.m || '6', 10);
+    const intub = v.v === 'T';
+    const vv = intub ? 1 : parseInt(v.v || '5', 10);
+    const total = e + vv + m;
+    const disp = intub ? total + 'T' : String(total);
+    const band = intub ? 'Not graded (intubated)' : total >= 13 ? 'Mild (13–15)' : total >= 9 ? 'Moderate (9–12)' : 'Severe (3–8)';
+    return { score: total, disp, band,
+      sub:'E' + e + ' V' + (intub ? 'T' : vv) + ' M' + m + ' — report components, not just the total',
+      sev: intub ? 'na' : total >= 13 ? 'ok' : total >= 9 ? 'warn' : 'crit',
+      copy:'GCS ' + disp + ' (E' + e + (intub ? ' VT' : ' V' + vv) + ' M' + m + ')' };
+  },
+  published:'Eye opening 1–4, verbal response 1–5, motor response 1–6; total 3–15. The severity bands shown (13–15 mild, 9–12 moderate, 3–8 severe) are the common head-injury convention, not part of the original paper. Intubated patients: verbal not testable, conventionally recorded as T.',
+  cites:[ {txt:'Teasdale G, Jennett B. Assessment of coma and impaired consciousness: a practical scale. Lancet 1974;2:81–4.', doi:'10.1016/S0140-6736(74)91639-0'} ],
+  tests:[
+    {d:'E3 V4 M5', v:{e:'3', v:'4', m:'5'}, e:{score:12, band:'Moderate (9–12)'}},
+    {d:'E4 V5 M6', v:{e:'4', v:'5', m:'6'}, e:{score:15, band:'Mild (13–15)'}},
+    {d:'E1 M4, intubated', v:{e:'1', v:'T', m:'4'}, e:{disp:'6T', band:'Not graded (intubated)'}}
+  ]},
+
+{ id:'nhfs', name:'Nottingham Hip Fracture Score', tag:'Orthopaedics',
+  blurb:'Preoperative prediction of 30-day mortality after hip fracture surgery.',
+  fields:[
+    {k:'age', t:'radio', label:'Age', options:[
+      {v:'u66', label:'65 or under', pts:0}, {v:'66-85', label:'66–85', pts:3}, {v:'86', label:'86 or older', pts:4}]},
+    {k:'male', t:'check', pts:1, label:'Male'},
+    {k:'hb', t:'check', pts:1, label:'Admission haemoglobin ≤10 g/dL (≤100 g/L)'},
+    {k:'amts', t:'check', pts:1, label:'Abbreviated Mental Test Score ≤6 / 10 at admission'},
+    {k:'inst', t:'check', pts:1, label:'Living in an institution'},
+    {k:'malig', t:'check', pts:1, label:'Malignancy'},
+    {k:'comorb', t:'check', pts:1, label:'Two or more comorbidities'}
+  ],
+  compute(v){
+    let score = sumChecks(this.fields, v);
+    score += v.age === '86' ? 4 : v.age === '66-85' ? 3 : 0;
+    const mort = 100 / (1 + Math.exp(5.012 - 0.481 * score));
+    return { score, mort, disp: score + ' /10',
+      band:'Predicted 30-day mortality ' + mort.toFixed(1) + '%',
+      sub:'Recalibrated equation (Moppett 2012): 100 / (1 + e^(5.012 − 0.481 × NHFS))',
+      sev: mort >= 10 ? 'crit' : mort >= 5 ? 'warn' : 'ok',
+      copy:'NHFS ' + score + '/10 — predicted 30-day mortality ' + mort.toFixed(1) + '%' };
+  },
+  published:'Age 66–85 = 3, ≥86 = 4 · male = 1 · admission Hb ≤10 g/dL = 1 · AMTS ≤6/10 = 1 · institutional residence = 1 · malignancy = 1 · ≥2 comorbidities = 1. Maximum 10. Item definitions (comorbidity domains, malignancy) as specified by Maxwell et al. 30-day mortality from the 2012 multi-centre recalibration.',
+  cites:[
+    {txt:'Maxwell MJ, Moran CG, Moppett IK. Development and validation of a preoperative scoring system to predict 30 day mortality in patients undergoing hip fracture surgery. Br J Anaesth 2008;101:511–7.', doi:'10.1093/bja/aen236'},
+    {txt:'Moppett IK, Parker M, Griffiths R, Bowers T, White SM, Moran CG. Nottingham Hip Fracture Score: longitudinal and multi-centre assessment. Br J Anaesth 2012;109:546–50.', pmid:'22728204'}
+  ],
+  tests:[
+    {d:'Score 0 — paper-anchored: predicted mortality ≈0.7%', v:{age:'u66'}, e:{score:0, mort:[0.662, 0.02]}},
+    {d:'80-year-old woman, Hb 9.8 g/dL, AMTS 8, own home: 3+1', v:{age:'66-85', hb:true}, e:{score:4, mort:[4.44, 0.1]}},
+    {d:'Score 10 — paper-anchored: predicted mortality ≈45%', v:{age:'86', male:true, hb:true, amts:true, inst:true, malig:true, comorb:true}, e:{score:10, mort:[44.97, 0.15]}}
+  ]},
+
+{ id:'rcri', name:'Revised Cardiac Risk Index', tag:'Perioperative',
+  blurb:'Risk of major cardiac complications after elective major non-cardiac surgery (Lee index).',
+  fields:[
+    {k:'surg', t:'check', pts:1, label:'High-risk surgery (intraperitoneal, intrathoracic, or suprainguinal vascular)'},
+    {k:'ihd', t:'check', pts:1, label:'History of ischaemic heart disease'},
+    {k:'chf', t:'check', pts:1, label:'History of congestive heart failure'},
+    {k:'cva', t:'check', pts:1, label:'History of cerebrovascular disease (stroke or TIA)'},
+    {k:'insulin', t:'check', pts:1, label:'Preoperative treatment with insulin'},
+    {k:'creat', t:'check', pts:1, label:'Preoperative creatinine >2.0 mg/dL (>177 µmol/L)'}
+  ],
+  compute(v){
+    const score = sumChecks(this.fields, v);
+    const cls = score === 0 ? 'I' : score === 1 ? 'II' : score === 2 ? 'III' : 'IV';
+    const rate = {I:'0.4%', II:'0.9%', III:'7%', IV:'11%'}[cls];
+    return { score, cls, rate, disp: score + ' — class ' + cls,
+      band:'Major cardiac complication rate ' + rate + ' (validation cohort)',
+      sub:'Outcome: MI, pulmonary oedema, VF or primary cardiac arrest, complete heart block',
+      sev: score >= 2 ? 'crit' : score === 1 ? 'warn' : 'ok',
+      copy:'RCRI ' + score + ' (class ' + cls + ') — major cardiac complication rate ' + rate };
+  },
+  published:'Six equal-weight predictors; classes I–IV = 0, 1, 2, ≥3 points, with validation-cohort major cardiac complication rates of 0.4%, 0.9%, 7%, and 11%. Derived in elective major non-cardiac surgery, patients ≥50 years.',
+  cites:[ {txt:'Lee TH, Marcantonio ER, Mangione CM, et al. Derivation and prospective validation of a simple index for prediction of cardiac risk of major noncardiac surgery. Circulation 1999;100:1043–9.', doi:'10.1161/01.CIR.100.10.1043', pmid:'10477528'} ],
+  tests:[
+    {d:'Insulin-treated diabetes + creatinine 190 µmol/L', v:{insulin:true, creat:true}, e:{score:2, cls:'III', rate:'7%'}},
+    {d:'No predictors', v:{}, e:{score:0, cls:'I', rate:'0.4%'}}
+  ]},
+
+{ id:'ottawa', name:'Ottawa Ankle Rules', tag:'Orthopaedics',
+  blurb:'Whether ankle or foot radiographs are indicated after acute injury.',
+  fields:[
+    {k:'mall', t:'check', pts:0, label:'Pain in the malleolar zone'},
+    {k:'lat', t:'check', pts:0, label:'Bone tenderness — posterior edge or tip of lateral malleolus (distal 6 cm)'},
+    {k:'med', t:'check', pts:0, label:'Bone tenderness — posterior edge or tip of medial malleolus (distal 6 cm)'},
+    {k:'mid', t:'check', pts:0, label:'Pain in the midfoot zone'},
+    {k:'mt5', t:'check', pts:0, label:'Bone tenderness — base of fifth metatarsal'},
+    {k:'nav', t:'check', pts:0, label:'Bone tenderness — navicular'},
+    {k:'wb', t:'check', pts:0, label:'Unable to bear weight both immediately after injury and in the ED (four steps)'}
+  ],
+  compute(v){
+    const ankle = !!v.mall && (!!v.lat || !!v.med || !!v.wb);
+    const foot = !!v.mid && (!!v.mt5 || !!v.nav || !!v.wb);
+    const verdict = ankle && foot ? 'Ankle and foot series indicated'
+      : ankle ? 'Ankle series indicated' : foot ? 'Foot series indicated'
+      : 'No radiograph indicated by the rule';
+    return { ankle, foot, verdict, disp: ankle || foot ? 'X-ray' : 'No X-ray', band: verdict,
+      sub:'Validation sensitivity for malleolar fracture approached 100%; apply only where the rule applies (e.g. not with intoxication, diminished sensation, or distracting injury)',
+      sev: ankle || foot ? 'warn' : 'ok',
+      copy:'Ottawa ankle rules — ' + verdict };
+  },
+  published:'Ankle series: malleolar-zone pain AND (lateral malleolar tenderness OR medial malleolar tenderness OR inability to bear weight immediately and in the ED). Foot series: midfoot-zone pain AND (base of fifth metatarsal tenderness OR navicular tenderness OR inability to bear weight immediately and in the ED).',
+  cites:[
+    {txt:'Stiell IG, Greenberg GH, McKnight RD, Nair RC, McDowell I, Worthington JR. A study to develop clinical decision rules for the use of radiography in acute ankle injuries. Ann Emerg Med 1992;21:384–90.'},
+    {txt:'Stiell IG, McKnight RD, Greenberg GH, et al. Implementation of the Ottawa ankle rules. JAMA 1994;271:827–32.'}
+  ],
+  tests:[
+    {d:'Malleolar pain + lateral malleolar tenderness', v:{mall:true, lat:true}, e:{ankle:true, foot:false, verdict:'Ankle series indicated'}},
+    {d:'Midfoot pain, no other criteria', v:{mid:true}, e:{verdict:'No radiograph indicated by the rule'}},
+    {d:'Midfoot pain + base of fifth metatarsal tenderness', v:{mid:true, mt5:true}, e:{foot:true, verdict:'Foot series indicated'}}
+  ]},
+
+{ id:'alvarado', name:'Alvarado score', tag:'General surgery',
+  blurb:'Likelihood of acute appendicitis (MANTRELS).',
+  fields:[
+    {k:'mig', t:'check', pts:1, label:'Migration of pain to the right lower quadrant'},
+    {k:'anorexia', t:'check', pts:1, label:'Anorexia (or acetone in urine)'},
+    {k:'nausea', t:'check', pts:1, label:'Nausea or vomiting'},
+    {k:'rlq', t:'check', pts:2, label:'Tenderness in the right lower quadrant'},
+    {k:'rebound', t:'check', pts:1, label:'Rebound pain'},
+    {k:'temp', t:'check', pts:1, label:'Elevated temperature (≥37.3 °C)'},
+    {k:'wbc', t:'check', pts:2, label:'Leukocytosis (>10,000 /µL)'},
+    {k:'shift', t:'check', pts:1, label:'Shift to the left (>75% neutrophils)'}
+  ],
+  compute(v){
+    const score = sumChecks(this.fields, v);
+    const band = score >= 9 ? 'Very probable appendicitis (9–10)' : score >= 7 ? 'Probable appendicitis (7–8)'
+      : score >= 5 ? 'Compatible — observe and re-evaluate (5–6)' : 'Appendicitis less likely (≤4)';
+    return { score, band,
+      sub:'In the original report, ≥7 supported surgical intervention; 5–6 observation and serial examination',
+      sev: score >= 7 ? 'crit' : score >= 5 ? 'warn' : 'ok',
+      copy:'Alvarado ' + score + '/10 — ' + band };
+  },
+  published:'MANTRELS: Migration 1 · Anorexia 1 · Nausea/vomiting 1 · Tenderness in RLQ 2 · Rebound 1 · Elevated temperature ≥37.3 °C 1 · Leukocytosis >10,000 2 · Shift to the left 1. Total 10.',
+  cites:[ {txt:'Alvarado A. A practical score for the early diagnosis of acute appendicitis. Ann Emerg Med 1986;15:557–64.'} ],
+  tests:[
+    {d:'Migration, anorexia, RLQ tenderness, fever, leukocytosis', v:{mig:true, anorexia:true, rlq:true, temp:true, wbc:true}, e:{score:7, band:'Probable appendicitis (7–8)'}},
+    {d:'RLQ tenderness alone', v:{rlq:true}, e:{score:2, band:'Appendicitis less likely (≤4)'}}
+  ]},
+
+{ id:'centor', name:'Centor score (McIsaac-modified)', tag:'Primary care',
+  blurb:'Likelihood of group A streptococcal pharyngitis and testing strategy.',
+  fields:[
+    {k:'exudate', t:'check', pts:1, label:'Tonsillar exudate or swelling'},
+    {k:'nodes', t:'check', pts:1, label:'Tender or swollen anterior cervical lymph nodes'},
+    {k:'fever', t:'check', pts:1, label:'History of fever (>38 °C)'},
+    {k:'nocough', t:'check', pts:1, label:'Absence of cough'},
+    {k:'age', t:'radio', label:'Age', options:[
+      {v:'3-14', label:'3–14', pts:1}, {v:'15-44', label:'15–44', pts:0}, {v:'45', label:'45 or older', pts:-1}]}
+  ],
+  compute(v){
+    let score = sumChecks(this.fields, v);
+    score += v.age === '3-14' ? 1 : v.age === '45' ? -1 : 0;
+    const band = score >= 4 ? 'Culture; consider empirical antibiotics (≥4)'
+      : score >= 2 ? 'Culture or rapid test; treat if positive (2–3)'
+      : 'No culture, no antibiotics (≤1)';
+    return { score, band, sub:'Management strategy per the McIsaac validation study',
+      sev: score >= 4 ? 'warn' : 'ok',
+      copy:'Centor/McIsaac ' + score + ' — ' + band };
+  },
+  published:'Four Centor criteria, 1 point each, plus McIsaac age adjustment: 3–14 years +1, 15–44 years 0, ≥45 years −1. Range −1 to 5.',
+  cites:[
+    {txt:'Centor RM, Witherspoon JM, Dalton HP, Brody CE, Link K. The diagnosis of strep throat in adults in the emergency room. Med Decis Making 1981;1:239–46.'},
+    {txt:'McIsaac WJ, White D, Tannenbaum D, Low DE. A clinical score to reduce unnecessary antibiotic use in patients with sore throat. CMAJ 1998;158:75–83.'}
+  ],
+  tests:[
+    {d:'10-year-old with exudate, tender nodes, fever, no cough', v:{exudate:true, nodes:true, fever:true, nocough:true, age:'3-14'}, e:{score:5, band:'Culture; consider empirical antibiotics (≥4)'}},
+    {d:'50-year-old with exudate, cough present', v:{exudate:true, age:'45'}, e:{score:0, band:'No culture, no antibiotics (≤1)'}}
+  ]},
+
+{ id:'crcl', name:'Creatinine clearance (Cockcroft–Gault)', tag:'Pharmacology',
+  blurb:'Estimated creatinine clearance for drug dosing, from a stable serum creatinine.',
+  fields:[
+    {k:'age', t:'num', label:'Age', min:18, max:120, step:1, suffix:'years'},
+    {k:'weight', t:'num', label:'Weight', min:20, max:300, step:0.1, suffix:'kg'},
+    {k:'scr', t:'num', label:'Serum creatinine', min:0, max:3000, step:0.01, suffix:''},
+    {k:'unit', t:'select', label:'Creatinine units', options:[
+      {v:'umol', label:'µmol/L'}, {v:'mgdl', label:'mg/dL'}]},
+    {k:'sex', t:'radio', label:'Sex', options:[
+      {v:'m', label:'Male', pts:0}, {v:'f', label:'Female', pts:0}]}
+  ],
+  compute(v){
+    const age = parseFloat(v.age), wt = parseFloat(v.weight);
+    let scr = parseFloat(v.scr);
+    if (!isFinite(age) || !isFinite(wt) || !isFinite(scr) || scr <= 0 || age <= 0 || wt <= 0)
+      return { incomplete:true, disp:'—', band:'Enter age, weight, and serum creatinine', sub:'', sev:'na', copy:'' };
+    if (v.unit !== 'mgdl') scr = scr / 88.4; /* µmol/L → mg/dL */
+    let crcl = ((140 - age) * wt) / (72 * scr);
+    if (v.sex === 'f') crcl *= 0.85;
+    return { crcl, disp: crcl.toFixed(1), band:'Estimated creatinine clearance ' + crcl.toFixed(1) + ' mL/min',
+      sub:'(140 − age) × weight / (72 × SCr mg/dL), × 0.85 if female — actual body weight, as originally described',
+      sev:'na', copy:'Cockcroft-Gault CrCl ' + crcl.toFixed(1) + ' mL/min' };
+  },
+  published:'CrCl (mL/min) = (140 − age) × weight (kg) / (72 × serum creatinine in mg/dL), multiplied by 0.85 for females. µmol/L values are converted at 88.4 µmol/L per mg/dL. Assumes stable renal function; interpret with care at extremes of body composition.',
+  cites:[ {txt:'Cockcroft DW, Gault MH. Prediction of creatinine clearance from serum creatinine. Nephron 1976;16:31–41.', doi:'10.1159/000180580'} ],
+  tests:[
+    {d:'60-year-old man, 72 kg, creatinine 1.0 mg/dL', v:{age:'60', weight:'72', scr:'1.0', unit:'mgdl', sex:'m'}, e:{crcl:[80.0, 0.05]}},
+    {d:'Same patient with creatinine entered as 88.4 µmol/L', v:{age:'60', weight:'72', scr:'88.4', unit:'umol', sex:'m'}, e:{crcl:[80.0, 0.05]}},
+    {d:'60-year-old woman, 72 kg, creatinine 1.0 mg/dL (× 0.85)', v:{age:'60', weight:'72', scr:'1.0', unit:'mgdl', sex:'f'}, e:{crcl:[68.0, 0.05]}}
+  ]}
+];
+
+function computeCalc(calc, v) { return calc.compute(v); }
+
+function runAllTests() {
+  const results = [];
+  for (const calc of CALCS) {
+    for (const t of calc.tests) {
+      const got = calc.compute(t.v);
+      let pass = true; const checks = [];
+      for (const key of Object.keys(t.e)) {
+        const exp = t.e[key];
+        const g = got[key];
+        let ok;
+        if (Array.isArray(exp)) ok = typeof g === 'number' && Math.abs(g - exp[0]) <= exp[1];
+        else if (typeof exp === 'number') ok = typeof g === 'number' && Math.abs(g - exp) < 1e-9;
+        else ok = g === exp;
+        if (!ok) pass = false;
+        checks.push({ key, exp: Array.isArray(exp) ? exp[0] + '±' + exp[1] : String(exp),
+          got: typeof g === 'number' ? +g.toFixed(3) : String(g), ok });
+      }
+      results.push({ calc: calc.id, desc: t.d, pass, checks });
+    }
+  }
+  return { total: results.length, passed: results.filter(r => r.pass).length, results };
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { CALCS, runAllTests, computeCalc };
+/*ENGINE-END*/
+</script>
+
+<script>
+(function () {
+  const main = document.getElementById('main');
+  const chips = document.getElementById('chips');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const DOI = d => '<a href="https://doi.org/' + esc(d) + '" target="_blank" rel="noopener">doi:' + esc(d) + '</a>';
+  const PMID = p => '<a href="https://pubmed.ncbi.nlm.nih.gov/' + esc(p) + '/" target="_blank" rel="noopener">PMID ' + esc(p) + '</a>';
+
+  const testRun = runAllTests();
+  const vecByCalc = {};
+  for (const r of testRun.results) (vecByCalc[r.calc] = vecByCalc[r.calc] || []).push(r);
+
+  for (const calc of CALCS) {
+    const sec = document.createElement('section');
+    sec.className = 'calc';
+    sec.id = calc.id;
+    const failedHere = (vecByCalc[calc.id] || []).some(r => !r.pass);
+    if (failedHere) sec.classList.add('failed');
+
+    let f = '';
+    for (const fd of calc.fields) {
+      const id = calc.id + '__' + fd.k;
+      if (fd.t === 'check') {
+        f += '<label class="row" for="' + id + '"><input type="checkbox" id="' + id + '" data-k="' + fd.k + '">' +
+             '<span>' + esc(fd.label) + '</span><span class="pts">' + (fd.pts > 0 ? '+' + fd.pts : fd.pts < 0 ? fd.pts : 'rule') + '</span></label>';
+      } else if (fd.t === 'radio') {
+        f += '<fieldset class="group" data-k="' + fd.k + '"><legend>' + esc(fd.label) + '</legend>';
+        fd.options.forEach((o, i) => {
+          const oid = id + '_' + o.v;
+          f += '<label class="row" for="' + oid + '"><input type="radio" name="' + id + '" id="' + oid + '" value="' + esc(o.v) + '"' + (i === 0 ? ' checked' : '') + '>' +
+               '<span>' + esc(o.label) + '</span><span class="pts">' + (o.pts === undefined ? '' : o.pts > 0 ? '+' + o.pts : o.pts) + '</span></label>';
+        });
+        f += '</fieldset>';
+      } else if (fd.t === 'select') {
+        f += '<label class="selrow" for="' + id + '"><span>' + esc(fd.label) + '</span><select id="' + id + '" data-k="' + fd.k + '">' +
+             fd.options.map(o => '<option value="' + esc(o.v) + '">' + esc(o.label) + '</option>').join('') + '</select></label>';
+      } else if (fd.t === 'num') {
+        f += '<div class="numrow"><label for="' + id + '">' + esc(fd.label) +
+             ' <input type="number" id="' + id + '" data-k="' + fd.k + '" min="' + fd.min + '" max="' + fd.max + '" step="' + fd.step + '" inputmode="decimal">' +
+             (fd.suffix ? ' <span class="pts">' + esc(fd.suffix) + '</span>' : '') + '</label></div>';
+      }
+    }
+
+    const cites = calc.cites.map(c =>
+      '<p class="cite">' + esc(c.txt) + (c.doi ? ' ' + DOI(c.doi) : '') + (c.pmid ? ' ' + PMID(c.pmid) : '') + '</p>').join('');
+    const vecs = (vecByCalc[calc.id] || []).map(r =>
+      '<div class="vec ' + (r.pass ? 'pass' : 'fail') + '"><span class="mark">' + (r.pass ? '✓' : '✗') + '</span><span>' + esc(r.desc) +
+      '<br><span class="exp">' + r.checks.map(c => esc(c.key) + ': expected ' + esc(c.exp) + ', computed ' + esc(c.got)).join(' · ') + '</span></span></div>').join('');
+
+    sec.innerHTML =
+      '<div class="calc-head"><h2>' + esc(calc.name) + '</h2><span class="tag">' + esc(calc.tag) + '</span></div>' +
+      '<p class="blurb">' + esc(calc.blurb) + '</p>' +
+      '<p class="failwarn">Self-test failure — do not use this calculator. One or more verification vectors did not reproduce.</p>' +
+      '<div class="fields">' + f + '</div>' +
+      '<div class="result"><span class="score" id="' + calc.id + '__score"></span>' +
+      '<span class="band" id="' + calc.id + '__band"></span>' +
+      '<span class="pill na" id="' + calc.id + '__pill"></span>' +
+      '<button class="copy" id="' + calc.id + '__copy" type="button">copy</button></div>' +
+      '<details class="prov"><summary>Source &amp; verification</summary><div class="prov-body">' +
+      '<div><h3>Primary source' + (calc.cites.length > 1 ? 's' : '') + '</h3>' + cites + '</div>' +
+      '<div><h3>As published</h3><p class="published">' + esc(calc.published) + '</p></div>' +
+      (calc.note ? '<p class="note">' + esc(calc.note) + '</p>' : '') +
+      '<div><h3>Verification — run in this browser just now</h3><div class="vectors">' + vecs + '</div></div>' +
+      '</div></details>';
+    main.appendChild(sec);
+
+    const a = document.createElement('a');
+    a.href = '#' + calc.id;
+    a.textContent = calc.name.replace(/ score| \(.*\)/g, '').replace('Creatinine clearance', 'CrCl');
+    a.dataset.calc = calc.id;
+    chips.appendChild(a);
+  }
+
+  function gather(calc) {
+    const v = {};
+    for (const fd of calc.fields) {
+      const id = calc.id + '__' + fd.k;
+      if (fd.t === 'check') v[fd.k] = document.getElementById(id).checked;
+      else if (fd.t === 'radio') {
+        const sel = document.querySelector('input[name="' + id + '"]:checked');
+        v[fd.k] = sel ? sel.value : fd.options[0].v;
+      } else v[fd.k] = document.getElementById(id).value;
+    }
+    return v;
+  }
+
+  function refresh(calc) {
+    const r = calc.compute(gather(calc));
+    document.getElementById(calc.id + '__score').textContent = r.disp !== undefined ? r.disp : String(r.score);
+    const bandEl = document.getElementById(calc.id + '__band');
+    bandEl.innerHTML = esc(r.band) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '');
+    const pill = document.getElementById(calc.id + '__pill');
+    pill.className = 'pill ' + (r.sev || 'na');
+    pill.textContent = { ok:'lower', warn:'intermediate', crit:'higher', na:'—' }[r.sev || 'na'];
+    pill.hidden = (r.sev === 'na');
+    document.getElementById(calc.id + '__copy').dataset.text = r.copy || '';
+    document.getElementById(calc.id + '__copy').hidden = !!r.incomplete;
+  }
+
+  for (const calc of CALCS) {
+    const sec = document.getElementById(calc.id);
+    sec.addEventListener('input', () => refresh(calc));
+    const btn = document.getElementById(calc.id + '__copy');
+    btn.addEventListener('click', () => {
+      const txt = btn.dataset.text || '';
+      const done = ok => { btn.textContent = ok ? 'copied' : 'copy failed'; btn.classList.toggle('done', ok);
+        setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('done'); }, 1300); };
+      try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); }
+      catch (e) { done(false); }
+    });
+    refresh(calc);
+  }
+
+  const badge = document.getElementById('selftest-badge');
+  if (testRun.passed === testRun.total) {
+    badge.textContent = '✓ ' + testRun.passed + ' of ' + testRun.total + ' self-tests passing';
+  } else {
+    badge.textContent = '✗ ' + (testRun.total - testRun.passed) + ' of ' + testRun.total + ' self-tests FAILING';
+    badge.classList.add('fail');
+  }
+
+  const filter = document.getElementById('filter');
+  filter.addEventListener('input', () => {
+    const q = filter.value.trim().toLowerCase();
+    for (const calc of CALCS) {
+      const hit = !q || (calc.name + ' ' + calc.tag + ' ' + calc.blurb).toLowerCase().includes(q);
+      document.getElementById(calc.id).hidden = !hit;
+      chips.querySelector('a[data-calc="' + calc.id + '"]').hidden = !hit;
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement !== filter &&
+        !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+      e.preventDefault(); filter.focus(); filter.select();
+    }
+    if (e.key === 'Escape' && document.activeElement === filter) {
+      filter.value = ''; filter.dispatchEvent(new Event('input'));
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
